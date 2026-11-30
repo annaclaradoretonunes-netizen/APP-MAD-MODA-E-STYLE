@@ -20,6 +20,18 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npx expo export --platform web
+      - name: Preserve email confirmation and validate app entry
+        run: |
+          cp docs/index.html dist/confirm.html
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('dist/index.html')
+          s = p.read_text()
+          assert 'Link inválido' not in s
+          s = s.replace('</head>', '<script>if(new URLSearchParams(location.search).has("token_hash"))location.replace("./confirm.html"+location.search+location.hash);</script></head>', 1)
+          p.write_text(s)
+          PY
+          cp dist/index.html dist/app.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
