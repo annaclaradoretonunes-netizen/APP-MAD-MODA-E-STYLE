@@ -1,4 +1,3 @@
-
 {
   "expo": {
     "name": "MAD Closet",
@@ -15,6 +14,13 @@
     "extra": {
       "supabaseUrl": "https://ulkqtgozkiatuofanoeg.supabase.co",
       "supabaseAnonKey": "sb_publishable_TeSY54HO_7lNhIKAi6rnRw_9-0J2SAk"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "experiments": {
+      "baseUrl": "/APP-MAD-MODA-E-STYLE"
     }
   }
 }
