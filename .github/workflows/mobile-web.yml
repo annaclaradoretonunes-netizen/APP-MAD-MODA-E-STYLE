@@ -18,20 +18,41 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npx expo export --platform web
-      - name: Preserve email confirmation and validate app entry
+      - name: Prepare mobile website
         run: |
+          mkdir -p dist/web-assets
+          cp docs/index.html docs/app.html dist/
+          cp -r assets/looks assets/cover dist/web-assets/
           cp docs/index.html dist/confirm.html
-          python - <<'PY'
-          from pathlib import Path
-          p = Path('dist/index.html')
-          s = p.read_text()
-          assert 'Link inválido' not in s
-          s = s.replace('</head>', '<script>if(new URLSearchParams(location.search).has("token_hash"))location.replace("./confirm.html"+location.search+location.hash);</script></head>', 1)
-          p.write_text(s)
-          PY
-          cp dist/index.html dist/app.html
+          node -e "const fs=require('fs');const s=fs.readFileSync('dist/app.html','utf8');fs.writeFileSync('/tmp/mad-test.js',s.split('<script>')[1].split('</script>')[0]);"
+          node --check /tmp/mad-test.js
+      - name: Test mobile browser
+        run: |
+          npm install --prefix /tmp/mad-browser playwright
+          /tmp/mad-browser/node_modules/.bin/playwright install --with-deps chromium
+          python3 -m http.server 8765 --directory dist >/tmp/mad-http.log 2>&1 &
+          node <<'JS'
+          const { chromium } = require('/tmp/mad-browser/node_modules/playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+              await page.goto('http://localhost:8765/');
+              await page.getByRole('button',{name:'Explorar sem conta'}).click();
+              for(const s of ['Coquette','Y2K','Boho']) await page.locator('[data-style="'+s+'"]').click();
+              await page.getByRole('button',{name:'Continuar para o feed'}).click();
+              await page.locator('.card').first().waitFor();
+              await page.waitForFunction(()=>document.querySelector('.card img').naturalWidth>0);
+              await page.locator('[data-save]').first().click();
+              await page.locator('[data-tab="Salvos"]').click();
+              if(await page.locator('.card').count()!==1) throw Error('Favorites failed');
+              await page.locator('[data-tab="Pesquisar"]').click();
+              await page.locator('#search').fill('Retro Campus');
+              if(await page.locator('.card').count()!==1) throw Error('Search failed');
+              console.log('Mobile catalog, photo, search and favorites passed.');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
